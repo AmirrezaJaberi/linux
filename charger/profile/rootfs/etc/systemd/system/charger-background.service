@@ -1,0 +1,9 @@
+[Unit]
+Description=Start deferred charger connectivity
+After=charger-app-ready.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/charger-background
+RemainAfterExit=yes
+TimeoutStartSec=90

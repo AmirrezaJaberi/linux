@@ -1,0 +1,3 @@
+__pycache__/
+*.pyc
+rootfs/usr/local/libexec/charger-splash

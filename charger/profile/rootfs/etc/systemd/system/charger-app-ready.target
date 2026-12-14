@@ -1,0 +1,4 @@
+[Unit]
+Description=Charger first frame and essential control ready
+DefaultDependencies=no
+Wants=charger-background.service

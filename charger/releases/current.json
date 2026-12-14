@@ -1,0 +1,27 @@
+{
+  "version": "2026.12.15",
+  "kernel_release": "6.18.68-v8-charger-fast1+",
+  "kernel_source_commit": "04e2f7d34355570454fa70d8d35d8da85e7307f4",
+  "kernel_bundle": "user_assets/kernels/charger-fastboot-pi3a.zip",
+  "kernel_bundle_sha256": "05c84b9e2da13cc4ca17e91717a7b1222d0cd147baffc6ce32e66d1b1703a68b",
+  "qt_build": "NIAWELL_V24_LIVE_TELEMETRY_RECOVERY_20261214",
+  "workflow": [
+    "Config SD Card",
+    "Fast Kernel Boot",
+    "INSTALL / DEPLOY"
+  ],
+  "reported_boot": {
+    "source": "user observation",
+    "power_to_splash_seconds_approx": 8,
+    "splash_to_home_seconds_approx": 3,
+    "power_to_home_seconds_approx": 11,
+    "instrumented": false
+  },
+  "hardware_acceptance": {
+    "commissioned_manual_install": "user reported successful",
+    "new_windows_sd_bootstrap": "not yet commissioned on hardware",
+    "independent_waveshare_timing": "not measured"
+  },
+  "qt_commit": "e76ebd370b01c59c2a0002778a9852bfa89e4b62",
+  "pic_commit": "b0601faae947470ca54d2d17454ff9cdab15ccd5"
+}

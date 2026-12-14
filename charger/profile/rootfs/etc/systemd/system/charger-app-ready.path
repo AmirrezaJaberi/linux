@@ -1,0 +1,11 @@
+[Unit]
+Description=Watch for the charger application first-frame readiness marker
+After=systemd-tmpfiles-setup.service
+
+[Path]
+PathExists=/run/charger-fastboot/ready
+PathExists=/tmp/niawell-ui-ready
+Unit=charger-app-ready.target
+
+[Install]
+WantedBy=multi-user.target

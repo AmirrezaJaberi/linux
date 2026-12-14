@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+/sbin/modprobe brcmfmac
+/sbin/modprobe hci_uart
+for unit in NetworkManager.service hciuart.service bluetooth.service systemd-timesyncd.service avahi-daemon.service; do
+ if [ "$(/usr/bin/systemctl show -p LoadState --value "$unit")" = loaded ]; then
+  /usr/bin/systemctl --no-block start "$unit"
+ fi
+done

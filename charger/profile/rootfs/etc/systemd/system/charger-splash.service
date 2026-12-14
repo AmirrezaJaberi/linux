@@ -1,0 +1,16 @@
+[Unit]
+Description=Display the charger logo before the application
+DefaultDependencies=no
+After=systemd-remount-fs.service systemd-tmpfiles-setup.service
+Before=multi-user.target
+ConditionPathExists=/usr/share/charger-fastboot/splash.ppm
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/charger-splash /usr/share/charger-fastboot/splash.ppm
+Restart=on-failure
+RestartSec=1s
+TimeoutStopSec=2s
+
+[Install]
+WantedBy=sysinit.target

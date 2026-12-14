@@ -1,0 +1,10 @@
+[Unit]
+Description=Recovery fallback for deferred connectivity
+
+[Timer]
+OnBootSec=60s
+AccuracySec=1s
+Unit=charger-background.service
+
+[Install]
+WantedBy=timers.target

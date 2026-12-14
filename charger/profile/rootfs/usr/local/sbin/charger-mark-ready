@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+# Invoke only after the actual first frame and required PIC/control initialization.
+# The application owns this runtime directory; the path unit starts the target.
+temp=$(mktemp /run/charger-fastboot/ready.XXXXXX)
+trap 'rm -f -- "$temp"' EXIT
+awk '{print $1}' /proc/uptime > "$temp"
+mv "$temp" /run/charger-fastboot/ready
+logger -t charger-fastboot "Application ready at $(cat /run/charger-fastboot/ready)s since kernel start"
