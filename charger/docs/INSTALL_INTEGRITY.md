@@ -1,0 +1,9 @@
+# Fast Kernel Boot: atomic settings and filesystem preflight
+
+Live deployment on the preceding Pi failed because root was read-only. Offline examination of card PARTUUID f73ff9e4-02 found `/etc/fstab` replaced by a repeating non-text byte pattern while `/etc/fstab.before-charger-fast1` contained valid matching root/boot entries. Directory checksums for inodes 21 (/boot/firmware) and 1368 (/var/lib/systemd/timesync) were invalid. The essential ELF files were present. This evidence establishes filesystem damage and an unusable fstab, not the physical or software origin of the corruption.
+
+The kernel installer previously rewrote fstab in place. It now validates the root entry and UTF-8 input, writes a private sibling temporary file, fsyncs, atomically replaces fstab, fsyncs its directory and checks readback. Boot command-line/config writes now flush/fsync before activation and check readback. Online installation refuses a read-only root or EXT4 errors/warnings recorded in that boot; offline checks/repair and reboot are required first. The installer remains usable with explicit offline root paths.
+
+Replacing the kernel settings block previously discarded every line after the legacy begin marker. Managed keys are now removed selectively and the new block has an end marker; LCD, RTC and other directives added after the old marker survive. Staging again while the normal cloud-init boot is queued is refused before any payload/cmdline changes. These fixes improve installation integrity; they are not proof that storage/controller/power faults cannot recur.
+
+Card repair uses e2fsck -f -y -D offline, retaining undo metadata on the Ubuntu disk, then restores fstab from the matching pre-kernel backup. Readback and a new read-only filesystem check determine whether it is ready; writing a corrected file alone is insufficient. No kernel compilation is needed: the Image is unchanged and the updated ZIP contains installer changes only.

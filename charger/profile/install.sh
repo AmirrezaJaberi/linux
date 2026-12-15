@@ -7,6 +7,10 @@ firmware=$(realpath -- "${3:-/boot/firmware}")
 splash=$(realpath -- "${4:-$stage/splash.ppm}")
 [[ -s "$splash" && -f "$firmware/config.txt" && -f "$firmware/cmdline.txt" ]] || exit 2
 if [[ "$root" == / ]]; then
+ findmnt -n -o OPTIONS / | grep -Eq '(^|,)rw(,|$)' || { echo 'Root filesystem is read-only; repair it offline before installing a kernel.'; exit 10; }
+ if dmesg | grep -E 'EXT4-fs (error|warning).*' >/dev/null; then
+  echo 'EXT4 errors/warnings were reported during this boot; repair/check the SD offline, then reboot before kernel installation.'; exit 10
+ fi
  tr '\0' '\n' < /proc/device-tree/model | grep -q '^Raspberry Pi 3 Model A Plus' || exit 3
  [[ $(getconf LONG_BIT) == 64 && -c /dev/ttyGS0 ]] || exit 4
  [[ $(cat /sys/class/graphics/fb0/virtual_size) == 800,480 ]] || exit 5
@@ -63,9 +67,12 @@ systemctl --root="$root" enable charger-background.timer charger-app-ready.path 
 [[ -e "$root/etc/fstab.before-charger-fast1" ]] || cp -p "$root/etc/fstab" "$root/etc/fstab.before-charger-fast1"
 python3 - "$root/etc/fstab" <<'PY'
 from pathlib import Path
-import sys
+import sys,os,tempfile
 p=Path(sys.argv[1]);out=[]
-for line in p.read_text().splitlines():
+text=p.read_text()
+if not any(len(line.split()) >= 3 and line.split()[1:3] == ['/', 'ext4'] for line in text.splitlines() if not line.lstrip().startswith('#')):
+    raise SystemExit('Invalid root fstab; refusing to rewrite it')
+for line in text.splitlines():
     fields=line.split()
     if fields and not line.lstrip().startswith('#') and len(fields)>=6 and fields[1]=='/boot/firmware':
         options=fields[3].split(',')
@@ -73,7 +80,18 @@ for line in p.read_text().splitlines():
             if option not in options: options.append(option)
         fields[3]=','.join(options);line=chr(9).join(fields)
     out.append(line)
-p.write_text(chr(10).join(out)+chr(10))
+data=(chr(10).join(out)+chr(10)).encode()
+fd,name=tempfile.mkstemp(prefix='.fstab-fastboot-',dir=p.parent)
+try:
+    with os.fdopen(fd,'wb') as f:f.write(data);f.flush();os.fsync(f.fileno())
+    os.chmod(name,p.stat().st_mode & 0o777)
+    os.replace(name,p)
+    directory=os.open(p.parent,os.O_RDONLY)
+    try:os.fsync(directory)
+    finally:os.close(directory)
+    if p.read_bytes()!=data:raise SystemExit('fstab readback failed')
+finally:
+    Path(name).unlink(missing_ok=True)
 PY
 for unit in plymouth-start.service plymouth-quit.service plymouth-quit-wait.service plymouth-read-write.service; do
  systemctl --root="$root" mask "$unit"
@@ -86,17 +104,31 @@ cmp "$stage/kernel8-fastboot.img" "$firmware/kernel8-fastboot.img.new"
 mv "$firmware/kernel8-fastboot.img.new" "$firmware/kernel8-fastboot.img"
 python3 - "$firmware" <<'PY'
 from pathlib import Path
-import sys
+import sys,os
 fw=Path(sys.argv[1])
-text=(fw/'config.txt').read_text().split('\n# CHARGER_FASTBOOT_BEGIN',1)[0].rstrip()
+def write(path,text):
+    data=text.encode();temporary=path.with_name(path.name+'.new')
+    with temporary.open('wb') as f:f.write(data);f.flush();os.fsync(f.fileno())
+    temporary.replace(path)
+    if path.read_bytes()!=data:raise SystemExit('Boot file readback failed: '+str(path))
+lines=[];managed=False
+keys={'disable_splash','kernel','auto_initramfs','device_tree','overlay_prefix','camera_auto_detect','cmdline'}
+for line in (fw/'config.txt').read_text().splitlines():
+    value=line.strip()
+    if value=='# CHARGER_FASTBOOT_BEGIN':managed=True;continue
+    if value=='# CHARGER_FASTBOOT_END':managed=False;continue
+    if managed and (value.split('=',1)[0] in keys or value.startswith('dtparam=audio=')):
+        continue
+    lines.append(line)
+text='\n'.join(lines).rstrip()
 text+='\n# CHARGER_FASTBOOT_BEGIN\n[all]\ndisable_splash=1\nkernel=kernel8-fastboot.img\nauto_initramfs=0\ndevice_tree=charger-fastboot/bcm2710-rpi-3-b-plus.dtb\noverlay_prefix=charger-fastboot/overlays/\ncamera_auto_detect=0\ndtparam=audio=off\n'
 tokens=(fw/'cmdline.txt').read_text().split()
 tokens=[t for t in tokens if not t.startswith(('console=','fullscreen_logo','fbcon=','systemd.mask=plymouth')) and t!='logo.nologo']
 for token in ('console=serial0,115200','console=tty1','quiet','loglevel=3','logo.nologo','vt.global_cursor_default=0','modules-load=dwc2,g_serial','systemd.wants=serial-getty@ttyGS0.service'):
     if token not in tokens: tokens.append(token)
-(fw/'cmdline-charger-fastboot.txt').write_text(' '.join(tokens)+'\n')
-text+='cmdline=cmdline-charger-fastboot.txt\n'
-temporary=fw/'config.txt.new'; temporary.write_text(text);temporary.replace(fw/'config.txt')
+write(fw/'cmdline-charger-fastboot.txt',' '.join(tokens)+'\n')
+text+='cmdline=cmdline-charger-fastboot.txt\n# CHARGER_FASTBOOT_END\n'
+write(fw/'config.txt',text)
 PY
 if [[ "$root" == / ]]; then
  systemctl daemon-reload
