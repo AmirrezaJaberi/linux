@@ -5,6 +5,9 @@ base=$(cd -- "$profile/.." && pwd)
 export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 mkdir -p "$profile/rootfs/usr/local/libexec"
 aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static "$profile/splash.c" -o "$profile/rootfs/usr/local/libexec/charger-splash"
+mkdir -p "$profile/rootfs/usr/local/sbin"
+aarch64-linux-gnu-gcc -O2 "$profile/hardware/pic_gpio_uart_native.c" -o "$profile/rootfs/usr/local/sbin/niawell-pic-gpio-native"
+aarch64-linux-gnu-gcc -O2 -static "$profile/hardware/soft_uart_tx_native.c" -o "$profile/rootfs/usr/local/sbin/niawell-softuart-tx-native"
 build="$base/build/pi3a-fastboot"
 [[ -f "$build/.config" ]] || "$profile/prepare-kernel.sh"
 make -C "$base/linux" O="$build" -j"${JOBS:-2}" Image Image.gz modules dtbs

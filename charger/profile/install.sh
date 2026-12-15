@@ -10,7 +10,7 @@ if [[ "$root" == / ]]; then
  tr '\0' '\n' < /proc/device-tree/model | grep -q '^Raspberry Pi 3 Model A Plus' || exit 3
  [[ $(getconf LONG_BIT) == 64 && -c /dev/ttyGS0 ]] || exit 4
  [[ $(cat /sys/class/graphics/fb0/virtual_size) == 800,480 ]] || exit 5
- if grep -Eq '^[[:space:]]*dtoverlay=vc4-kms-dsi-waveshare-800x480(,|$)' "$firmware/config.txt"; then
+ if grep -Eq '^[[:space:]]*dtoverlay=vc4-kms-dsi-waveshare-800x480(,|[[:space:]]*$)' "$firmware/config.txt"; then
   [[ -d /sys/module/panel_simple ]] || { echo 'Waveshare generic DSI panel driver is not active.'; exit 6; }
  else
   grep -q 'tc358762' /proc/modules || [[ -d /sys/module/tc358762 ]] || { echo 'Display bridge does not match package.'; exit 6; }
@@ -37,6 +37,9 @@ done
 # The userspace layer is shipped independently inside a small regular-file tar.
 python3 "$stage/install_profile.py" "$stage/profile.tar.gz" "$root"
 install -m 644 "$splash" "$root/usr/share/charger-fastboot/splash.ppm"
+if [[ -f "$root/usr/local/libexec/charger-hardware-install.py" ]]; then
+ python3 "$root/usr/local/libexec/charger-hardware-install.py" "$root" "$firmware"
+fi
 account=pi
 if grep -q '^niawell:' "$root/etc/passwd"; then account=niawell; fi
 printf 'd /run/charger-fastboot 0755 %s %s -\n' "$account" "$account" > "$root/etc/tmpfiles.d/charger-fastboot.conf"
