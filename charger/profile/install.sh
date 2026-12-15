@@ -55,7 +55,7 @@ for pair in 'dbus-org.bluez.service:bluetooth.service' 'dbus-fi.w1.wpa_supplican
 done
 mkdir -p "$root/etc/cloud"
 if [[ "${CHARGER_FIRST_BOOT_STAGE:-0}" != 1 ]]; then touch "$root/etc/cloud/cloud-init.disabled"; fi
-systemctl --root="$root" enable charger-background.timer charger-app-ready.path charger-splash.service
+systemctl --root="$root" enable charger-background.timer charger-app-ready.path charger-splash.service charger-cloud-cache-repair.service
 [[ -e "$root/etc/fstab.before-charger-fast1" ]] || cp -p "$root/etc/fstab" "$root/etc/fstab.before-charger-fast1"
 python3 - "$root/etc/fstab" <<'PY'
 from pathlib import Path
@@ -67,9 +67,9 @@ for line in p.read_text().splitlines():
         options=fields[3].split(',')
         for option in ('noauto','x-systemd.automount'):
             if option not in options: options.append(option)
-        fields[3]=','.join(options);line='\t'.join(fields)
+        fields[3]=','.join(options);line=chr(9).join(fields)
     out.append(line)
-p.write_text('\n'.join(out)+'\n')
+p.write_text(chr(10).join(out)+chr(10))
 PY
 for unit in plymouth-start.service plymouth-quit.service plymouth-quit-wait.service plymouth-read-write.service; do
  systemctl --root="$root" mask "$unit"

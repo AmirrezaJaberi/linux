@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover invalid cloud-init network cache before initial provisioning
+DefaultDependencies=no
+After=local-fs.target
+Before=cloud-init-local.service
+ConditionPathExists=!/etc/cloud/cloud-init.disabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/charger-cloud-cache-repair.py
+
+[Install]
+WantedBy=sysinit.target
