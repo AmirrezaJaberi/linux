@@ -11,7 +11,11 @@ if [[ "$root" == / ]]; then
  [[ $(getconf LONG_BIT) == 64 && -c /dev/ttyGS0 ]] || exit 4
  [[ $(cat /sys/class/graphics/fb0/virtual_size) == 800,480 ]] || exit 5
  if grep -Eq '^[[:space:]]*dtoverlay=vc4-kms-dsi-waveshare-800x480(,|[[:space:]]*$)' "$firmware/config.txt"; then
-  [[ -d /sys/module/panel_simple ]] || { echo 'Waveshare generic DSI panel driver is not active.'; exit 6; }
+  # Built-in panel-simple may have no /sys/module entry; its bound DSI
+  # device proves that the driver is actually active on this board.
+  if [[ ! -d /sys/module/panel_simple ]] && ! find /sys/bus/mipi-dsi/drivers/panel-simple-dsi -mindepth 1 -maxdepth 1 -type l ! -name module -print -quit 2>/dev/null | grep -q .; then
+   echo 'Waveshare generic DSI panel driver is not active.'; exit 6
+  fi
  else
   grep -q 'tc358762' /proc/modules || [[ -d /sys/module/tc358762 ]] || { echo 'Display bridge does not match package.'; exit 6; }
  fi
